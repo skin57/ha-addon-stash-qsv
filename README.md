@@ -8,6 +8,9 @@ Home Assistant Add-on (App) for [Stash](https://github.com/stashapp/stash), base
 - **Flexible Directory Mappings via HA UI**: Map local server paths under `/media`, `/share`, `/config`, or `/backup` directly to `/mnt/storage`, `/mnt/storage2`, and any number of custom paths (`extra_mounts`) using real bind mounts (`mount --rbind`, with automatic symlink fallback) — even with **Protection Mode enabled** via the bundled `apparmor.txt`.
 - **Headless Google Chrome (CDP)**: Ships `google-chrome-stable` (`amd64`) with a Docker-safe wrapper (`/usr/local/bin/stash-chrome`) for scrapers requiring `useCDP: true`.
 - **Persistent Config & Python Venv**: Persists Stash configuration, database, blobs, plugins, and scrapers under `/config` (`/addon_configs/<slug>`) and caches plugin Python dependencies in `/data/venv` (with optional `/config/extra-requirements.txt`).
+- **Automatic Updates (2 modes)**:
+  - **Pre-built GHCR images + Daily GitHub Actions**: Automatically detects new `stashapp/stash` `latest_develop` builds daily, bumps the add-on version, and publishes multi-arch (`amd64`/`aarch64`) images to GHCR — so Home Assistant shows native update notifications.
+  - **Optional Runtime Auto-Update on Startup**: Set `stash_auto_update: true` (and `stash_release_channel: latest_develop | latest | image_default`) to check GitHub via HTTP ETag on container startup, caching the binary persistently in `/data/bin/stash` with automatic offline fallback.
 - **German & English Configuration UI**: Full `de.yaml` and `en.yaml` translations for all options.
 
 ## Installation

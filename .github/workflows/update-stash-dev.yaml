@@ -1,0 +1,100 @@
+name: Daily Stash Develop Update Check
+
+on:
+  schedule:
+    # Run daily at 03:17 UTC
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force version bump and rebuild even if Stash latest_develop has not changed"
+        type: boolean
+        default: false
+
+concurrency:
+  group: update-stash-dev
+  cancel-in-progress: false
+
+jobs:
+  check-update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      updated: ${{ steps.check.outputs.updated }}
+      new_version: ${{ steps.check.outputs.new_version }}
+      stash_dev_version: ${{ steps.check.outputs.stash_dev_version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check latest_develop release on stashapp/stash
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          set -euo pipefail
+          RELEASE_JSON="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/stashapp/stash/releases/tags/latest_develop")"
+
+          # Extract version like "v0.32.1-54-gf76747a6b" from release name
+          REMOTE_DEV="$(echo "$RELEASE_JSON" | jq -r '.name' | awk -F':' '{print $1}' | tr -d '[:space:]')"
+          PUBLISHED_AT="$(echo "$RELEASE_JSON" | jq -r '.published_at')"
+          if [ -z "$REMOTE_DEV" ] || [ "$REMOTE_DEV" = "null" ]; then
+            REMOTE_DEV="$(echo "$RELEASE_JSON" | jq -r '.target_commitish')"
+          fi
+
+          CURRENT_DEV="$(cat stash/.stash-dev-version 2>/dev/null | tr -d '[:space:]' || true)"
+          echo "Current tracked Stash dev: ${CURRENT_DEV}"
+          echo "Remote latest_develop:     ${REMOTE_DEV} (${PUBLISHED_AT})"
+
+          if [ "$REMOTE_DEV" = "$CURRENT_DEV" ] && [ "$FORCE" != "true" ]; then
+            echo "No new Stash latest_develop release."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Bump patch version in stash/config.yaml (e.g. 1.3.0 -> 1.3.1)
+          CUR_VER="$(awk -F': *' '/^version:/ {gsub(/"|\x27/, "", $2); print $2}' stash/config.yaml)"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CUR_VER"
+          PATCH="${PATCH%%[^0-9]*}"
+          NEW_VER="${MAJOR}.${MINOR}.$(( ${PATCH:-0} + 1 ))"
+
+          sed -i -E "s|^version:.*|version: \"${NEW_VER}\"|" stash/config.yaml
+          sed -i -E "s|^  STASH_BUILD_STAMP:.*|  STASH_BUILD_STAMP: \"${REMOTE_DEV}\"|" stash/build.yaml
+          echo "${REMOTE_DEV}" > stash/.stash-dev-version
+
+          # Prepend changelog entry
+          DATE_UTC="$(date -u +%Y-%m-%d)"
+          TMP_CL="$(mktemp)"
+          {
+            echo "# Changelog"
+            echo ""
+            echo "## ${NEW_VER} (${DATE_UTC})"
+            echo "- Updated Stash \`latest_develop\` binary to \`${REMOTE_DEV}\` (published ${PUBLISHED_AT})."
+            echo ""
+            tail -n +3 stash/CHANGELOG.md
+          } > "$TMP_CL"
+          mv "$TMP_CL" stash/CHANGELOG.md
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stash/config.yaml stash/build.yaml stash/.stash-dev-version stash/CHANGELOG.md
+          git commit -m "chore(stash): bump v${NEW_VER} for Stash ${REMOTE_DEV}"
+          git push origin HEAD:main
+
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+          echo "new_version=${NEW_VER}" >> "$GITHUB_OUTPUT"
+          echo "stash_dev_version=${REMOTE_DEV}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check-update
+    if: needs.check-update.outputs.updated == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build.yaml

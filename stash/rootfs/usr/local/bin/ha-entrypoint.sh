@@ -205,6 +205,109 @@ run_qsv_self_test() {
     log_info "=================================================="
 }
 
+update_stash_binary() {
+    local auto_update="$1"
+    local channel="$2"
+    local bin_dir="/data/bin"
+    local cached_bin="${bin_dir}/stash"
+    local stamp_file="${bin_dir}/.stash.stamp"
+    local baked_bin="/usr/bin/stash.baked"
+    local baked_stamp_file="/usr/share/stash/.baked.stamp"
+
+    # Preserve baked-in binary once so switching off auto-update restores it cleanly
+    if [ ! -f "$baked_bin" ] && [ -f /usr/bin/stash ] && [ ! -L /usr/bin/stash ]; then
+        cp -a /usr/bin/stash "$baked_bin"
+    fi
+
+    if [ "$auto_update" != "true" ] || [ "$channel" = "image_default" ]; then
+        if [ -f "$baked_bin" ]; then
+            ln -sfn "$baked_bin" /usr/bin/stash
+        fi
+        log_info "Stash Auto-Update beim Start deaktiviert (Kanal: ${channel}) – verwende Image-Binary ($("/usr/bin/stash" --version 2>/dev/null || echo 'ok'))."
+        return 0
+    fi
+
+    local arch stash_arch url
+    arch="$(uname -m)"
+    case "$arch" in
+        x86_64|amd64) stash_arch="stash-linux" ;;
+        aarch64|arm64) stash_arch="stash-linux-arm64v8" ;;
+        armv7l) stash_arch="stash-linux-arm32v7" ;;
+        *)
+            log_warn "Unbekannte Architektur '${arch}' – überspringe Stash Auto-Update."
+            return 0
+            ;;
+    esac
+
+    if [ "$channel" = "latest_develop" ]; then
+        url="https://github.com/stashapp/stash/releases/download/latest_develop/${stash_arch}"
+    else
+        url="https://github.com/stashapp/stash/releases/latest/download/${stash_arch}"
+    fi
+
+    mkdir -p "$bin_dir"
+    log_info "Prüfe Stash Auto-Update (Kanal: ${channel}, Asset: ${stash_arch})..."
+
+    local headers remote_id local_id baked_id
+    if headers="$(curl -fsSLI --connect-timeout 10 --max-time 20 "$url" 2>/dev/null)"; then
+        remote_id="$(printf '%s\n' "$headers" | tr -d '\r' | awk '
+            BEGIN{IGNORECASE=1}
+            /^etag:/ {e=$2}
+            /^last-modified:/ {l=$0}
+            /^content-length:/ {c=$2}
+            END{print e "|" l "|" c}
+        ')"
+        remote_id="${channel}|${remote_id}"
+        local_id="$(cat "$stamp_file" 2>/dev/null || true)"
+        baked_id="$(cat "$baked_stamp_file" 2>/dev/null || true)"
+
+        if [ -x "$cached_bin" ] && [ "$remote_id" = "$local_id" ]; then
+            ln -sfn "$cached_bin" /usr/bin/stash
+            export PATH="${bin_dir}:${PATH}"
+            log_ok "Stash (${channel}) ist aktuell (cached): $("$cached_bin" --version 2>/dev/null || echo 'ok')"
+            return 0
+        elif [ -f "$baked_bin" ] && [ "$remote_id" = "$baked_id" ]; then
+            ln -sfn "$baked_bin" /usr/bin/stash
+            log_ok "Stash (${channel}) ist bereits aktuell (Image-Binary): $("$baked_bin" --version 2>/dev/null || echo 'ok')"
+            return 0
+        else
+            log_info "Neue Stash-Version (${channel}) verfügbar – lade herunter..."
+            local tmp_bin="${bin_dir}/stash.tmp"
+            rm -f "$tmp_bin"
+            if curl -fsSL --connect-timeout 15 --max-time 300 -o "$tmp_bin" "$url"; then
+                chmod +x "$tmp_bin"
+                local new_ver
+                if new_ver="$("$tmp_bin" --version 2>&1)"; then
+                    mv -f "$tmp_bin" "$cached_bin"
+                    echo "$remote_id" > "$stamp_file"
+                    ln -sfn "$cached_bin" /usr/bin/stash
+                    export PATH="${bin_dir}:${PATH}"
+                    log_ok "Stash erfolgreich aktualisiert: ${new_ver}"
+                    return 0
+                else
+                    log_warn "Heruntergeladenes Stash-Binary ungültig – verworfen."
+                    rm -f "$tmp_bin"
+                fi
+            else
+                log_warn "Download von ${url} fehlgeschlagen – verwende vorhandenes Binary."
+                rm -f "$tmp_bin"
+            fi
+        fi
+    else
+        log_warn "GitHub-Update-Prüfung nicht erreichbar – verwende vorhandenes Binary."
+    fi
+
+    # Fallback when offline or download failed
+    if [ -x "$cached_bin" ]; then
+        ln -sfn "$cached_bin" /usr/bin/stash
+        export PATH="${bin_dir}:${PATH}"
+        log_info "Fallback auf zwischengespeichertes Stash-Binary: $("$cached_bin" --version 2>/dev/null || echo 'ok')"
+    elif [ -f "$baked_bin" ]; then
+        ln -sfn "$baked_bin" /usr/bin/stash
+        log_info "Fallback auf Image-Binary: $("$baked_bin" --version 2>/dev/null || echo 'ok')"
+    fi
+}
+
 log_info "Starte Home Assistant Stash (QSV) Add-on..."
 
 # 1. Timezone
@@ -290,7 +393,12 @@ export PGID="$(opt_str pgid "1000")"
 log_info "Stash-Konfiguration: ${STASH_CONFIG_FILE}"
 log_info "Stash-Pfade: generated=${STASH_GENERATED}, metadata=${STASH_METADATA}, cache=${STASH_CACHE}, blobs=${STASH_BLOBS}"
 
-# 4. Intel QSV Hardware Acceleration setup
+# 4. Optional runtime Stash binary auto-update
+STASH_AUTO_UPDATE="$(opt_bool stash_auto_update "true")"
+STASH_RELEASE_CHANNEL="$(opt_str stash_release_channel "latest_develop")"
+update_stash_binary "$STASH_AUTO_UPDATE" "$STASH_RELEASE_CHANNEL"
+
+# 5. Intel QSV Hardware Acceleration setup
 QSV_ENABLED="$(opt_bool qsv_enabled "true")"
 LIBVA_DRV="$(opt_str libva_driver_name "iHD")"
 QSV_DEVICE="$(opt_str qsv_device "/dev/dri/renderD128")"

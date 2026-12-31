@@ -1,0 +1,84 @@
+name: Build and Publish Add-on Images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stash/**"
+      - ".github/workflows/build.yaml"
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.ha_arch }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ha_arch: amd64
+            platform: linux/amd64
+          - ha_arch: aarch64
+            platform: linux/arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read add-on metadata
+        id: meta
+        run: |
+          VERSION=$(awk -F': *' '/^version:/ {gsub(/"|\x27/, "", $2); print $2}' stash/config.yaml)
+          STASH_RELEASE=$(awk -F': *' '/STASH_RELEASE:/ {gsub(/"|\x27/, "", $2); print $2}' stash/build.yaml)
+          STASH_BUILD_STAMP=$(awk -F': *' '/STASH_BUILD_STAMP:/ {gsub(/"|\x27/, "", $2); print $2}' stash/build.yaml)
+          IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.ha_arch }}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "stash_release=${STASH_RELEASE:-latest_develop}" >> "$GITHUB_OUTPUT"
+          echo "stash_build_stamp=${STASH_BUILD_STAMP:-${GITHUB_SHA}}" >> "$GITHUB_OUTPUT"
+          echo "image_repo=${IMAGE_REPO}" >> "$GITHUB_OUTPUT"
+          echo "Building ${IMAGE_REPO}:${VERSION} (STASH_RELEASE=${STASH_RELEASE}, STAMP=${STASH_BUILD_STAMP})"
+
+      - name: Set up QEMU
+        if: matrix.ha_arch != 'amd64'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./stash
+          file: ./stash/Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: true
+          pull: true
+          tags: |
+            ${{ steps.meta.outputs.image_repo }}:${{ steps.meta.outputs.version }}
+            ${{ steps.meta.outputs.image_repo }}:latest
+          build-args: |
+            BUILD_FROM=nerethos/stash:latest
+            STASH_RELEASE=${{ steps.meta.outputs.stash_release }}
+            STASH_BUILD_STAMP=${{ steps.meta.outputs.stash_build_stamp }}
+          labels: |
+            io.hass.version=${{ steps.meta.outputs.version }}
+            io.hass.type=addon
+            io.hass.arch=${{ matrix.ha_arch }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=stash-${{ matrix.ha_arch }}
+          cache-to: type=gha,mode=max,scope=stash-${{ matrix.ha_arch }}

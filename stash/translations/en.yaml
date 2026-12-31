@@ -29,6 +29,12 @@ configuration:
   stash_default_library:
     name: "Default media library path (STASH_STASH)"
     description: "Default library path suggested in the initial Stash setup wizard (e.g. /mnt/storage)."
+  stash_auto_update:
+    name: "Auto-update Stash binary on startup"
+    description: "Checks GitHub on startup via HTTP ETag for a newer Stash binary in the selected channel and caches it persistently in /data/bin/stash (with offline fallback)."
+  stash_release_channel:
+    name: "Stash release channel"
+    description: "'latest_develop' for nightly dev builds, 'latest' for stable releases, or 'image_default' to always use the binary baked into the Docker image."
   qsv_enabled:
     name: "Enable Intel QSV hardware acceleration"
     description: "Configures Intel Quick Sync Video (QSV) and VA-API for jellyfin-ffmpeg."

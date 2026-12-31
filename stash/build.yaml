@@ -3,3 +3,4 @@ build_from:
   aarch64: "nerethos/stash:latest"
 args:
   STASH_RELEASE: "latest_develop"
+  STASH_BUILD_STAMP: "v0.32.1-54-gf76747a6b"
