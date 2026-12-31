@@ -1,0 +1,71 @@
+name: "Stash (QSV)"
+description: "Self-hosted Media Organizer basierend auf nerethos/stash mit Intel Quick Sync Video (QSV) Hardware-Beschleunigung, Headless-Chrome (CDP) und konfigurierbaren Verzeichnis-Mappings (/mnt/storage, /mnt/storage2)."
+version: "1.2.0"
+slug: "stash"
+url: "https://hub.docker.com/r/nerethos/stash"
+init: false
+arch:
+  - amd64
+  - aarch64
+startup: services
+boot: auto
+webui: "http://[HOST]:[PORT:9999]"
+ports:
+  9999/tcp: 9999
+ports_description:
+  9999/tcp: "Stash Web UI"
+video: true
+devices:
+  - /dev/dri
+  - /dev/dri/card0
+  - /dev/dri/renderD128
+privileged:
+  - SYS_ADMIN
+map:
+  - addon_config:rw
+  - media:rw
+  - share:rw
+  - backup:rw
+  - ssl:ro
+options:
+  storage_path: "/media/storage"
+  storage2_path: "/media/storage2"
+  extra_mounts: []
+  mount_mode: "bind"
+  stash_config_dir: "/config"
+  stash_generated_dir: "/config/generated"
+  stash_metadata_dir: "/config/metadata"
+  stash_cache_dir: "/config/cache"
+  stash_blobs_dir: "/config/blobs"
+  stash_default_library: "/mnt/storage"
+  qsv_enabled: true
+  libva_driver_name: "iHD"
+  qsv_device: "/dev/dri/renderD128"
+  qsv_self_test: true
+  tz: "Europe/Berlin"
+  puid: 1000
+  pgid: 1000
+  extra_env: []
+schema:
+  storage_path: str?
+  storage2_path: str?
+  extra_mounts:
+    - source: str
+      target: str
+  mount_mode: list(bind|symlink)
+  stash_config_dir: str
+  stash_generated_dir: str
+  stash_metadata_dir: str
+  stash_cache_dir: str
+  stash_blobs_dir: str
+  stash_default_library: str?
+  qsv_enabled: bool
+  libva_driver_name: list(iHD|i965|auto)
+  qsv_device: str
+  qsv_self_test: bool
+  tz: str
+  puid: int(0,)
+  pgid: int(0,)
+  extra_env:
+    - name: str
+      value: str

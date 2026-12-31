@@ -1,0 +1,57 @@
+configuration:
+  storage_path:
+    name: "Lokales Verzeichnis für /mnt/storage"
+    description: "Server-Verzeichnis (z. B. unter /media oder /share), das im Container als /mnt/storage eingebunden wird. Leer lassen zum Deaktivieren."
+  storage2_path:
+    name: "Lokales Verzeichnis für /mnt/storage2"
+    description: "Server-Verzeichnis (z. B. unter /media oder /share), das im Container als /mnt/storage2 eingebunden wird. Leer lassen zum Deaktivieren."
+  extra_mounts:
+    name: "Zusätzliche Verzeichnis-Mappings"
+    description: "Beliebige weitere lokale Server-Verzeichnisse (source, z. B. /media/gdrive oder /share/downloads) auf beliebige Container-Pfade (target, z. B. /mnt/gdrive) abbilden."
+  mount_mode:
+    name: "Einbindungsmodus (Mount-Modus)"
+    description: "'bind' erstellt echte Bind-Mounts (empfohlen für Stash, automatischer Fallback auf Symlink falls nicht möglich). 'symlink' erstellt symbolische Links."
+  stash_config_dir:
+    name: "Stash Konfigurationsverzeichnis"
+    description: "Persistentes Verzeichnis für config.yml, Datenbank (stash-go.sqlite), Plugins und Scraper. Standard: /config (Host: /addon_configs/local_stash)."
+  stash_generated_dir:
+    name: "Verzeichnis für generierte Dateien (STASH_GENERATED)"
+    description: "Speicherort für Vorschaubilder, Sprites, VTT-Dateien und WebP-Previews."
+  stash_metadata_dir:
+    name: "Metadaten-Verzeichnis (STASH_METADATA)"
+    description: "Speicherort für exportierte Stash-Metadaten."
+  stash_cache_dir:
+    name: "Cache-Verzeichnis (STASH_CACHE)"
+    description: "Speicherort für temporäre Cache-Dateien."
+  stash_blobs_dir:
+    name: "Blobs-Verzeichnis (STASH_BLOBS)"
+    description: "Speicherort für Binärdaten (z. B. Bilder im Filesystem-Modus)."
+  stash_default_library:
+    name: "Standard-Medienbibliothek (STASH_STASH)"
+    description: "Standardpfad beim erstmaligen Stash-Einrichtungsassistenten (z. B. /mnt/storage)."
+  qsv_enabled:
+    name: "Intel QSV Hardware-Beschleunigung aktivieren"
+    description: "Konfiguriert Intel Quick Sync Video (QSV) und VA-API für jellyfin-ffmpeg."
+  libva_driver_name:
+    name: "VA-API Treiber (LIBVA_DRIVER_NAME)"
+    description: "Für Intel Celeron J4105 (Gemini Lake / Gen9.5) wird 'iHD' (Intel Media Driver) empfohlen."
+  qsv_device:
+    name: "GPU Render-Gerät"
+    description: "Pfad zum DRI-Render-Device für Hardware-Transcoding (Standard: /dev/dri/renderD128)."
+  qsv_self_test:
+    name: "QSV-Selbsttest beim Start"
+    description: "Führt beim Container-Start einen kurzen QSV H.264/HEVC Encoding-Test aus und protokolliert den Status im Add-on-Log."
+  tz:
+    name: "Zeitzone (TZ)"
+    description: "Zeitzone im Container (z. B. Europe/Berlin)."
+  puid:
+    name: "Benutzer-ID (PUID)"
+    description: "UID für das Upstream-Entrypoint-Skript (Standard: 1000)."
+  pgid:
+    name: "Gruppen-ID (PGID)"
+    description: "GID für das Upstream-Entrypoint-Skript (Standard: 1000)."
+  extra_env:
+    name: "Zusätzliche Umgebungsvariablen"
+    description: "Optionale zusätzliche Umgebungsvariablen als Liste aus {name, value}."
+network:
+  9999/tcp: "Stash Web UI"

@@ -1,0 +1,57 @@
+configuration:
+  storage_path:
+    name: "Local directory for /mnt/storage"
+    description: "Server directory (e.g. under /media or /share) mapped to /mnt/storage inside the container. Leave empty to disable."
+  storage2_path:
+    name: "Local directory for /mnt/storage2"
+    description: "Server directory (e.g. under /media or /share) mapped to /mnt/storage2 inside the container. Leave empty to disable."
+  extra_mounts:
+    name: "Additional directory mappings"
+    description: "Map additional local server directories (source, e.g. /media/gdrive) to custom container paths (target, e.g. /mnt/gdrive)."
+  mount_mode:
+    name: "Mount mode"
+    description: "'bind' creates real bind mounts (recommended for Stash, automatic fallback to symlink if unavailable). 'symlink' creates symbolic links."
+  stash_config_dir:
+    name: "Stash config directory"
+    description: "Persistent directory for config.yml, SQLite database, plugins, and scrapers. Default: /config."
+  stash_generated_dir:
+    name: "Generated files directory (STASH_GENERATED)"
+    description: "Storage path for generated previews, sprites, markers, and thumbnails."
+  stash_metadata_dir:
+    name: "Metadata directory (STASH_METADATA)"
+    description: "Storage path for exported Stash metadata."
+  stash_cache_dir:
+    name: "Cache directory (STASH_CACHE)"
+    description: "Storage path for Stash cache files."
+  stash_blobs_dir:
+    name: "Blobs directory (STASH_BLOBS)"
+    description: "Storage path for binary blobs."
+  stash_default_library:
+    name: "Default media library path (STASH_STASH)"
+    description: "Default library path suggested in the initial Stash setup wizard (e.g. /mnt/storage)."
+  qsv_enabled:
+    name: "Enable Intel QSV hardware acceleration"
+    description: "Configures Intel Quick Sync Video (QSV) and VA-API for jellyfin-ffmpeg."
+  libva_driver_name:
+    name: "VA-API driver (LIBVA_DRIVER_NAME)"
+    description: "For Intel Celeron J4105 (Gemini Lake / Gen9.5), 'iHD' (Intel Media Driver) is recommended."
+  qsv_device:
+    name: "GPU render device"
+    description: "Path to the DRI render node for hardware transcoding (default: /dev/dri/renderD128)."
+  qsv_self_test:
+    name: "Run QSV self-test on startup"
+    description: "Runs a quick QSV H.264/HEVC encoding test on container startup and logs the result."
+  tz:
+    name: "Timezone (TZ)"
+    description: "Container timezone (e.g. Europe/Berlin)."
+  puid:
+    name: "User ID (PUID)"
+    description: "UID passed to the upstream entrypoint script (default: 1000)."
+  pgid:
+    name: "Group ID (PGID)"
+    description: "GID passed to the upstream entrypoint script (default: 1000)."
+  extra_env:
+    name: "Extra environment variables"
+    description: "Optional extra environment variables as a list of {name, value}."
+network:
+  9999/tcp: "Stash Web UI"

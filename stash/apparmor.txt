@@ -1,0 +1,15 @@
+#include <tunables/global>
+
+profile stash flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # Allow container file, network, process, GPU, and bind-mount operations
+  file,
+  signal,
+  network,
+  unix,
+  ptrace,
+  mount,
+  umount,
+  capability,
+}

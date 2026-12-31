@@ -1,0 +1,5 @@
+build_from:
+  amd64: "nerethos/stash:latest"
+  aarch64: "nerethos/stash:latest"
+args:
+  STASH_RELEASE: "latest_develop"
